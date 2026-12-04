@@ -219,27 +219,12 @@ Run: python3 timing_models.py   -> outputs/tto_cox.json
 
     FULL_CLEAN = ["SNSindex", "sns_delta_15min", "sns_z_past", "HR", "hr_delta_15min", "hr_z_past",
                   "Cadence", "Speed", "is_work", "is_driving", "hour_sin", "hour_cos", "streak"]
-    # leaky original features (full-recording z-scores), kept only to reproduce the old numbers
-    FULL_ORIG = [c.replace("sns_z_past", "sns_z_full").replace("hr_z_past", "hr_z_full") for c in FULL_CLEAN]
-    SNS_CLEAN = ["SNSindex", "sns_delta_15min", "sns_z_past", "streak"]
     SEEDS = (42, 7, 2026)
 
     # ----------------------------------------------------------------- data
 
     # ----------------------------------------------------------------- evaluation helpers
-    def fold_stats(y, g, oof):
-        f = []
-        for _, te in GroupKFold(5).split(oof, y, g):
-            if 0 < y[te].sum() < len(te):
-                f.append(ap(y[te], oof[te]))
-        return {"auprc": round(ap(y, oof), 3), "auroc": round(roc_auc_score(y, oof), 3),
-                "fold_mean": round(float(np.mean(f)), 3), "fold_sd": round(float(np.std(f)), 3)}
 
-    def oof_tab(X, y, g, factory):
-        o = np.zeros(len(y))
-        for tr, te in GroupKFold(5).split(X, y, g):
-            o[te] = factory().fit(X[tr], y[tr]).predict_proba(X[te])[:, 1]
-        return o
 
     def enrich(w):
         parts = []
@@ -302,7 +287,6 @@ Run: python3 timing_models.py   -> outputs/tto_cox.json
         print(json.dumps(R, indent=1, default=float))
 
     main()
-
 
 
 STEPS = ['recurrence_by_calm', 'relapse_features', 'timing_models']

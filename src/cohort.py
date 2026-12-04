@@ -50,16 +50,10 @@ Run: python3 cohort_table.py   -> outputs/cohort_table.json
 
 
 def dataset_counts():
-    """Dataset facts (Section III), checked against the values reported for the same dataset in the companion monitoring study (run on the final 47-participant windows.csv).
-Prints, side by side with those reference values:
-  participants, five-minute epochs, stress epochs (%), recording days per participant,
-  activity mix, directly observed NS->S transitions (transition rule of the companion study),
-  our episode onsets (>=2 consecutive stress windows), how many NS->S transitions are
-  episode onsets after >=15 min calm, and the decision-point sample.
-Run: python3 dataset_reconcile.py
+    """Dataset facts (Section III): participants, windows, stress windows, recording days, activity mix,
+    stress transitions, episode onsets (>= 2 consecutive stress windows), onsets after >= 15 min of calm,
+    and the forecast-point sample.
     """
-    REFERENCE = {"participants": 47, "epochs": 22202, "stress_epochs": 10069, "stress_pct": 45.4,
-               "ns_s_onsets": 1044, "baseline_days": "44 x 4 days, 3 x 3 days", "male/female": "38/9"}
     w = pd.read_csv(rc.OUT / "windows.csv", low_memory=False)
     w["dt"] = pd.to_datetime(w["dt"]); w = w.sort_values(["Participant", "dt"]).reset_index(drop=True)
     g = w.groupby("Participant")
@@ -88,7 +82,7 @@ Run: python3 dataset_reconcile.py
             "episode_onsets_ge10min": int(on.sum()), "episode_onsets_after_15min_calm": int(on_after_calm.sum()),
             "decision_points": len(d), "decision_participants": d.Participant.nunique(),
             "positives_10min": int(d.target.sum())}
-    print("REFERENCE:", REFERENCE); print("OURS   :", ours)
+    print(ours)
 
 
 

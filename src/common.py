@@ -27,39 +27,18 @@ rc = pp = ra = sys.modules[__name__]
 # ==================================================================================================
 ROOT = Path(__file__).resolve().parent            # src/
 REPO = ROOT.parent                                 # repository root
-FILES_DIR = ROOT
 CSV_PATH = REPO / "data" / "Activity_Stress_data_N46.csv"
 OUT = REPO / "outputs"
-FIG = OUT / "figures"
 
 SEQ_LEN = 12                 # 60 min lookback (12 × 5 min)
 HORIZONS_MIN = (5, 10, 15)   # primary classification horizons
 EXTRA_HORIZONS_MIN = (30,)   # longer look-ahead for "when" analysis
-N_SPLITS = 5                 # participant-level GroupKFold
 SEED = 42
 MIN_NS_STREAK = 3            # ≥15 min No-Stress before we ask
 EPISODE_ENTER = 2            # ≥10 min sustained SNS Stress = onset
 GAP_MINOR_MIN = 10.0
 
 # Feature packs (PI: recent SNS evolution + other available variables)
-FEAT_SNS_ONLY = [
-    "SNSindex",
-    "sns_delta_15min",
-    "sns_z_person",
-    "ns_streak",
-]
-FEAT_NO_SNS = [
-    "HR",
-    "hr_delta_15min",
-    "hr_z_person",
-    "Cadence",
-    "Speed",
-    "is_work",
-    "is_driving",
-    "hour_sin",
-    "hour_cos",
-    "ns_streak",
-]
 FEAT_FULL = [
     "SNSindex",
     "sns_delta_15min",
@@ -76,12 +55,6 @@ FEAT_FULL = [
     "ns_streak",
 ]
 
-FEATURE_SETS = {
-    "full": FEAT_FULL,
-    "sns_only": FEAT_SNS_ONLY,
-    "no_sns": FEAT_NO_SNS,
-}
-
 
 # ==================================================================================================
 # Cohort inclusion rules (Section III)  (formerly cohort_prepare.py)
@@ -95,8 +68,6 @@ DAY_ORDER = ["CD", "ND", "WD1", "WD2"]
 WORKDAYS = {"WD1", "WD2", "CD"}
 ACTIVITY_ORDER = ["Work", "NonWork", "Driving"]
 
-ALIGNED_ROOT = Path("aligned_outputs")
-COHORT_DIR = ALIGNED_ROOT / "cohort"
 
 def parse_dt(date_col, time_col):
     dt = pd.to_datetime(time_col, errors="coerce")
@@ -217,8 +188,6 @@ def load_aligned_cohort(csv_path: Path | str = CSV_PATH, track_steps: bool = Fal
 # ==================================================================================================
 # Five-minute windows, calm streaks, onsets and past-only z-scores  (formerly data.py)
 # ==================================================================================================
-# cohort_prepare lives one level up; imported lazily inside build_windows() so that
-# make_sequences() and the z-score helpers work without it.
 
 def _gap_minutes(ts_prev, ts_curr) -> float:
     return (ts_curr - ts_prev) / np.timedelta64(1, "m")
@@ -305,8 +274,8 @@ def add_person_z(g: pd.DataFrame) -> pd.DataFrame:
 def add_history_flag(w: pd.DataFrame, seq_len: int = SEQ_LEN) -> pd.DataFrame:
     """history_ok = 1 when this window and the previous seq_len-1 rows of the same
     participant all have finite FEAT_FULL values: exactly the decision points
-    make_sequences() can use. Every analysis filters on it so all reported numbers
-    come from the same sample (8,779 calm points at the 10-min default)."""
+    the forecasting sequences can use. Every analysis filters on it so all reported numbers
+    come from the same sample."""
     w = w.sort_values(["Participant", "dt"]).reset_index(drop=True)
     fin = np.isfinite(w[FEAT_FULL].to_numpy(dtype=float)).all(axis=1).astype(int)
     w["history_ok"] = (pd.Series(fin).groupby(w["Participant"]).transform(
@@ -385,64 +354,6 @@ def build_windows() -> pd.DataFrame:
 
     return add_history_flag(pd.concat(parts, ignore_index=True))
 
-def make_sequences(
-    df: pd.DataFrame,
-    features: list[str],
-    target_col: str,
-    seq_len: int = SEQ_LEN,
-    min_ns_streak: int = MIN_NS_STREAK,
-    condition_no_stress: bool = True,
-) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-    """Sequences ending in No-Stress calm (PI conditioning)."""
-    X, y, groups, meta = [], [], [], []
-    for pid, g in df.groupby("Participant", sort=False):
-        g = g.sort_values("dt").reset_index(drop=True)
-        feat = g[features].to_numpy(dtype=float)
-        lab = g[target_col].to_numpy(dtype=float)
-        ns = g["ns_streak"].to_numpy(dtype=float)
-        stress_now = g["sns_stress"].to_numpy(dtype=int)
-        ts = g["dt"].to_numpy()
-        if len(g) < seq_len:
-            continue
-        for s in range(0, len(g) - seq_len + 1):
-            e = s + seq_len
-            if condition_no_stress:
-                if stress_now[e - 1] != 0:
-                    continue
-                if not np.isfinite(ns[e - 1]) or ns[e - 1] < min_ns_streak:
-                    continue
-            tgt = lab[e - 1]
-            if np.isnan(tgt):
-                continue
-            block = feat[s:e]
-            if not np.isfinite(block).all():
-                continue
-            X.append(block)
-            y.append(int(tgt))
-            groups.append(pid)
-            meta.append(ts[e - 1])
-    if not X:
-        return (
-            np.empty((0, seq_len, len(features))),
-            np.array([], dtype=int),
-            np.array([]),
-            np.array([]),
-        )
-    return np.stack(X), np.array(y, dtype=int), np.array(groups), np.array(meta)
-
-def cohort_summary(w: pd.DataFrame) -> pd.DataFrame:
-    rows = [{
-        "n_windows": len(w),
-        "n_participants": int(w["Participant"].nunique()),
-        "sns_stress_rate": float(w["sns_stress"].mean()),
-        "onset_rate": float(w["sns_episode_onset"].mean()),
-        "pct_ns_streak_ge_min": float((w["ns_streak"] >= MIN_NS_STREAK).mean()),
-        "n_onsets": int(w["sns_episode_onset"].sum()),
-        "min_ns_streak": MIN_NS_STREAK,
-        "episode_enter_windows": EPISODE_ENTER,
-    }]
-    return pd.DataFrame(rows)
-
 
 # ==================================================================================================
 # Stress state, forecast points, AR(1) baselines, pooled bootstrap  (formerly robustness_checks.py)
@@ -514,7 +425,7 @@ def rebuild(w: pd.DataFrame, exit_thr: float | None) -> pd.DataFrame:
     return pd.concat(parts, ignore_index=True)
 
 def decision_points(w: pd.DataFrame) -> pd.DataFrame:
-    """Mirror make_sequences(): last window of a 12-window finite block, calm, streak >= 3."""
+    """Forecast points: last window of a 12-window finite block, calm, streak >= 3."""
     feat = ["SNSindex", "sns_delta_15min", "sns_z_person"] + COVARS
     keep = []
     for _, g in w.groupby("Participant", sort=False):
@@ -765,7 +676,7 @@ def load():
     return w
 
 def sequences(w, feats):
-    """12-window blocks ending at the same decision points as pi_aligned.make_sequences."""
+    """12-window blocks ending at the forecast points."""
     chk = ["SNSindex", "sns_delta_15min", "sns_z_person"] + rc.COVARS
     X, y, g = [], [], []
     for pid, d in w.groupby("Participant", sort=False):

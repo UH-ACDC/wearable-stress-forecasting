@@ -1,6 +1,5 @@
 """Section VI: robustness analyses. Persistence and AR(1) comparisons and the hysteresis rule,
-stress thresholds, non-overlapping points, transfer, fold assignments, within-participant training,
-and one additional check not reported in the paper.
+stress thresholds, non-overlapping points, transfer, fold assignments and within-participant training.
 Run: python3 robustness.py
 """
 from __future__ import annotations
@@ -94,16 +93,13 @@ Run:  python3 robustness_checks.py
 
 
 def reviewer_checks(argv=None):
-    """Robustness analyses (Section VI): thresholds, overlap, feature redundancy, transfer.
-All use leak-free features (past-only z) and participant-level CV.
+    """Robustness analyses (Sections VI-A, VI-C), with past-only features and participant-level CV.
 
-  threshold   Does the result depend on the fixed 1.0 threshold?     (thresholds 0.75 / 1.0 / 1.25)
-  overlap     Do overlapping windows inflate the evidence?            (non-overlapping subsets)
-  hr          Is HR redundant with SNS by construction?               (feature-group ablation + correlation)
-  transfer    Does it generalize beyond the training population?     (train HP -> test SP and reverse)
-  trajectory  Corrected pre-onset figure                              (onset vs matched non-onset calm windows)
+  threshold   stress thresholds 0.75 / 1.0 / 1.25
+  overlap     forecast points at least 15 minutes apart
+  transfer    train on one profession, test on the other
 
-Run:  python3 reviewer_checks.py <task>     (each task writes outputs/reviewer_<task>.json)
+Each task writes outputs/reviewer_<task>.json.
     """
     argv = list(argv) if argv is not None else ['', 'threshold']
     SNS = ["SNSindex", "sns_delta_15min", "sns_z_past", "streak"]
@@ -158,20 +154,6 @@ Run:  python3 reviewer_checks.py <task>     (each task writes outputs/reviewer_<
             print(name, R[name], flush=True)
         return R
 
-    def task_hr():
-        w, d = base_data()
-        y, g = d["target"].to_numpy(), d["Participant"].to_numpy()
-        sets = {"SNS": SNS, "SNS + HR": SNS + HR3, "SNS + activity/time": SNS + ACT, "SNS + all": SNS + HR3 + ACT,
-                "HR only": HR3 + ["streak"], "activity/time only": ACT + ["streak"], "HR + activity/time": HR3 + ACT + ["streak"]}
-        P = {k: oof(d, v) for k, v in sets.items()}
-        R = {"auprc": {k: round(ap(y, v), 3) for k, v in P.items()}, "persist": round(ap(y, d["SNSindex"]), 3),
-             "ci": {"SNS+HR vs SNS": ci(y, g, P["SNS + HR"], P["SNS"]),
-                    "SNS+activity/time vs SNS": ci(y, g, P["SNS + activity/time"], P["SNS"])}}
-        r = [np.corrcoef(q["SNSindex"], q["HR"])[0, 1] for _, q in w.dropna(subset=["SNSindex", "HR"]).groupby("Participant") if len(q) > 20]
-        R["within_person_r_SNS_HR"] = {"median": round(float(np.median(r)), 2), "q1": round(float(np.quantile(r, .25)), 2),
-                                       "q3": round(float(np.quantile(r, .75)), 2)}
-        print(json.dumps(R, indent=1), flush=True)
-        return R
 
     def task_transfer():
         _, d = base_data()
@@ -188,41 +170,9 @@ Run:  python3 reviewer_checks.py <task>     (each task writes outputs/reviewer_<
             print(R[f"train {tr_grp} -> test {te_grp}"], flush=True)
         return R
 
-    def task_trajectory():
-        import matplotlib
-        matplotlib.use("Agg")
-        import matplotlib.pyplot as plt
-        w = ra.load()
-        X, y, g = ra.sequences(w, ["SNSindex"])
-        S = X[:, :, 0]
-        t = np.arange(-55, 1, 5)
-        fig, ax = plt.subplots(figsize=(8.4, 4.2), dpi=200)
-        out = {}
-        for lab, m, col in (("Onset within 10 min", y == 1, "#D2553F"), ("No onset within 10 min", y == 0, "#3E7C78")):
-            # participant-level bootstrap CI of the mean trajectory
-            mu = S[m].mean(0)
-            people = np.unique(g[m]); idx = {p: np.where(m & (g == p))[0] for p in people}
-            B = np.array([S[np.concatenate([idx[p] for p in rng.choice(people, len(people))])].mean(0) for _ in range(500)])
-            lo, hi = np.percentile(B, [2.5, 97.5], axis=0)
-            ax.plot(t, mu, "-o", color=col, lw=2.2, ms=4, label=f"{lab} (n = {int(m.sum()):,})")
-            ax.fill_between(t, lo, hi, color=col, alpha=0.18, lw=0)
-            out[lab] = [round(float(v), 3) for v in mu]
-        ax.axhline(1.0, color="#1E2A3A", ls=":", lw=1.2); ax.text(-24, 1.03, "Stress threshold (1.0)", fontsize=9, color="#1E2A3A")
-        ax.axvspan(-10, 0, color="#E6EFEE", zorder=0); ax.text(-5, 1.12, "calm required\n(last 15 min)", fontsize=8, color="#5E6B73", ha="center", va="top")
-        ax.axvline(-10, color="#B7C0C5", lw=0.8)
-        ax.set_xlabel("Minutes before the decision point (both groups calm for ≥ 15 min)")
-        ax.set_ylabel("Mean SNSindex (95% CI)"); ax.set_ylim(-0.32, 1.22)
-        ax.spines[["top", "right"]].set_visible(False); ax.grid(alpha=0.25)
-        ax.legend(frameon=False, fontsize=9, loc="center left", bbox_to_anchor=(0.0, 0.47))
-        fig.tight_layout()
-        (rc.OUT / "figures").mkdir(exist_ok=True)
-        fig.savefig(rc.OUT / "figures" / "44_preonset_matched.png", facecolor="white")
-        print(out)
-        return out
 
     task = argv[1]
-    fn = {"threshold": task_threshold, "overlap": task_overlap, "hr": task_hr, "transfer": task_transfer,
-          "trajectory": task_trajectory}[task]
+    fn = {"threshold": task_threshold, "overlap": task_overlap, "transfer": task_transfer}[task]
     (rc.OUT / f"reviewer_{task}.json").write_text(json.dumps(fn(), indent=1))
 
 
@@ -440,72 +390,7 @@ Run:  python3 within_person.py   -> outputs/within_person.json
     main()
 
 
-def nested_elasticnet_check():
-    """Additional check (not reported in the paper): the SNS features under a fully tuned protocol (final 47-participant data):
-elastic-net logistic regression, alpha in {0, .25, .5, .75, 1} x 100 log-spaced lambda in [1e2, 1e-5],
-chosen by participant-grouped 5-fold INNER CV using participant-macro AUC (mean AUC over inner-validation
-participants with both classes, each participant weighted equally); refit on the outer-training set;
-threshold from inner-CV predictions maximizing participant-macro balanced accuracy.
-Reports pooled and participant-macro metrics, paired differences vs persistence, and vs our fixed-C model.
-Run: python3 nested_elasticnet_check.py -> outputs/nested_elasticnet_check.json
-    """
-    warnings.filterwarnings("ignore")
-
-    ALPHAS = [0.0, 0.25, 0.5, 0.75, 1.0]; LAMBDAS = np.logspace(2, -5, 100)
-    def make(a, lam, n):
-        C = 1.0 / (lam * n)
-        clf = (LogisticRegression(penalty="l2", C=C, solver="lbfgs", max_iter=3000) if a == 0 else
-               LogisticRegression(penalty="elasticnet", l1_ratio=a, C=C, solver="saga", max_iter=3000, tol=1e-3))
-        return Pipeline([("sc", StandardScaler()), ("clf", clf)])
-    def macro_auc(y, s, g):
-        v = [roc_auc_score_safe(y[g == p], s[g == p]) for p in np.unique(g)]
-        v = [x for x in v if x is not None]; return float(np.mean(v)) if v else np.nan
-    def roc_auc_score_safe(y, s):
-        return auc(y, s) if 0 < y.sum() < len(y) else None
-    def inner_select(X, y, g):
-        folds = list(GroupKFold(5).split(X, y, g)); best, best_v = None, -1
-        for a in ALPHAS:
-            P = np.zeros((len(LAMBDAS), len(y)))
-            for tr, va in folds:
-                m = make(a, LAMBDAS[0], len(tr)); m.named_steps["clf"].set_params(warm_start=True)
-                for k, lam in enumerate(LAMBDAS):
-                    m.named_steps["clf"].set_params(C=1.0 / (lam * len(tr))); m.fit(X[tr], y[tr])
-                    P[k, va] = m.decision_function(X[va])
-            vals = [macro_auc(y, P[k], g) for k in range(len(LAMBDAS))]
-            k = int(np.nanargmax(vals))
-            if vals[k] > best_v: best_v, best = vals[k], (a, LAMBDAS[k])
-        a, lam = best; inner = np.zeros(len(y))
-        for tr, va in folds: inner[va] = make(a, lam, len(tr)).fit(X[tr], y[tr]).predict_proba(X[va])[:, 1]
-        return a, lam, inner, best_v
-
-    w, d = pp.data(); X = d[pp.SNS].to_numpy(float); y = d["target"].to_numpy(); g = d["Participant"].to_numpy()
-    pred, thr, info = np.zeros(len(y)), np.zeros(len(y)), []
-    for k, (tr, te) in enumerate(GroupKFold(5).split(X, y, g)):
-        a, lam, inner, v = inner_select(X[tr], y[tr], g[tr])
-        t = pp.choose_threshold(inner, y[tr], g[tr])
-        pred[te] = make(a, lam, len(tr)).fit(X[tr], y[tr]).predict_proba(X[te])[:, 1]; thr[te] = t
-        info.append({"fold": k, "alpha": a, "lambda": float(lam), "inner_macro_auc": round(v, 4)}); print(info[-1], flush=True)
-    rng = np.random.default_rng(2026); s = d["SNSindex"].to_numpy(float)
-    rows = pp.per_participant(y, pred, thr, g)
-    tp = np.zeros(len(y))
-    for tr, te in GroupKFold(5).split(X, y, g): tp[te] = pp.choose_threshold(s[tr], y[tr], g[tr])
-    per = pp.per_participant(y, s, tp, g, prob=False)
-    ours = oof(d, pp.SNS); rows_ours = pp.per_participant(y, ours, np.zeros(len(y)), g, prob=False)
-    P = np.unique(g); idx = {q: np.where(g == q)[0] for q in P}
-    D = [ap(y[b], pred[b]) - ap(y[b], s[b]) for b in (np.concatenate([idx[q] for q in rng.choice(P, len(P))]) for _ in range(1000))]
-    R = {"folds": info, "pooled_auprc": round(ap(y, pred), 3), "pooled_auroc": round(auc(y, pred), 3),
-         "pooled_auprc_vs_persistence": [round(float(np.mean(D)), 3)] + [round(float(x), 3) for x in np.percentile(D, [2.5, 97.5])],
-         "macro": pp.summarize(rows, rng),
-         "macro_vs_persistence": {m: pp.paired(rows, per, m, rng) for m in ("auc", "auprc")},
-         "macro_vs_our_fixedC": {m: pp.paired(pp.per_participant(y, pred, np.zeros(len(y)), g, prob=False), rows_ours, m, rng) for m in ("auc", "auprc")},
-         "our_fixedC": {"pooled_auprc": round(ap(y, ours), 3), "pooled_auroc": round(auc(y, ours), 3)}}
-    (rc.OUT / "nested_elasticnet_check.json").write_text(json.dumps(R, indent=1))
-    print(json.dumps({k: v for k, v in R.items() if k not in ("folds", "macro")}))
-    print("macro", {m: (v["mean"], v["ci"]) for m, v in R["macro"].items()})
-
-
-
-STEPS = ['baselines_and_hysteresis', 'stress_thresholds', 'non_overlapping_points', 'transfer_between_professions', 'fold_assignments', 'within_participant_training', 'nested_elasticnet_check']
+STEPS = ['baselines_and_hysteresis', 'stress_thresholds', 'non_overlapping_points', 'transfer_between_professions', 'fold_assignments', 'within_participant_training']
 
 
 def main(names=None):

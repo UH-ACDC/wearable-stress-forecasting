@@ -12,7 +12,6 @@ import sys
 from pathlib import Path
 from sklearn.model_selection import GroupKFold
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import precision_recall_curve
 
 import common
 from common import *  # noqa: F401,F403  shared helpers and constants
@@ -369,44 +368,16 @@ def alert_rules_hysteresis():
 
 
 def calibration():
-    """Alert lead time and calibration (final data, same environment as the paper).
-Lead time: alerts = decision points whose pooled out-of-fold score is at or above the threshold giving
-30% recall. For every onset that follows >= 15 min of calm, the earliest alert in the 30 min before the
-onset (within the same uninterrupted calm stretch) gives the lead time.
-Calibration: nested isotonic calibrated probabilities (fit on training participants only); calibration
-slope and intercept from a logistic recalibration of the outcome on logit(p); observed vs predicted by quintile.
+    """Calibration (Section V-E): nested isotonic calibrated probabilities (fit on training participants only);
+    calibration slope and intercept from a logistic recalibration of the outcome on logit(p); observed vs
+    predicted by quintile.
     """
     warnings.filterwarnings("ignore")
 
     w, d = pp.data()
     d = d.sort_values(["Participant", "dt"]).reset_index(drop=True)
     y = d["target"].to_numpy(); p = oof(d, pp.SNS)
-    prec, rec, thr = precision_recall_curve(y, p)
-    k = np.where(rec[:-1] >= 0.30)[0][-1]; t30 = thr[k]
-    d["alert"] = p >= t30
-    R = {"threshold_precision": round(float(prec[k]), 3)}
-    w = w.sort_values(["Participant", "dt"]).reset_index(drop=True)
-    leads, warned, n_on = [], 0, 0
-    for pid, q in w.groupby("Participant"):
-        st, gp, t = q["state"].to_numpy(), q["gap_min"].to_numpy(), q["dt"].to_numpy()
-        dq = d[d.Participant == pid]
-        for i in range(1, len(st)):
-            if not (st[i] == 1 and st[i-1] == 0 and gp[i] <= 10 and i + 1 < len(st) and st[i+1] == 1 and gp[i+1] <= 10):
-                continue
-            # onset after >= 15 min calm: previous window is a decision point
-            prev = dq[(dq.dt == t[i-1])]
-            if prev.empty: continue
-            n_on += 1
-            # same calm stretch: walk back while calm and no gap
-            j = i - 1
-            while j - 1 >= 0 and st[j-1] == 0 and gp[j] <= 10 and (t[i] - t[j-1]) <= np.timedelta64(30, "m"): j -= 1
-            win = dq[(dq.dt >= t[j]) & (dq.dt < t[i]) & dq.alert]
-            if len(win):
-                warned += 1; leads.append((t[i] - win.dt.min().to_datetime64()) / np.timedelta64(1, "m"))
-    leads = np.array(leads)
-    R.update({"onsets_after_calm": n_on, "warned": warned, "warned_pct": round(100 * warned / n_on, 1),
-              "lead_median": float(np.median(leads)), "lead_iqr": [float(x) for x in np.percentile(leads, [25, 75])],
-              "lead_ge10_pct_of_warned": round(100 * float(np.mean(leads >= 10)), 1)})
+    R = {}
     # calibration
     pc = np.clip(calibrated_oof(d), 1e-4, 1 - 1e-4)
     def slope_int(prob):
@@ -419,7 +390,7 @@ slope and intercept from a logistic recalibration of the outcome on logit(p); ob
     R["calibrated_quintiles_pred_obs"] = [[round(float(pc[q == b].mean()), 3), round(float(y[q == b].mean()), 3)] for b in sorted(set(q))]
     R["raw_mean_pred_vs_obs"] = [round(float(p.mean()), 3), round(float(y.mean()), 3)]
     R["calibrated_mean_pred_vs_obs"] = [round(float(pc.mean()), 3), round(float(y.mean()), 3)]
-    (rc.OUT / "leadtime_calibration.json").write_text(json.dumps(R, indent=1))
+    (rc.OUT / "calibration.json").write_text(json.dumps(R, indent=1))
     print(json.dumps(R, indent=1))
 
 

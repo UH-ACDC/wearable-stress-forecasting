@@ -68,25 +68,17 @@ Section, table and figure numbers follow the submitted manuscript. Steps are fun
 | Table V: model vs persistence at matched recall, lead times | `alerts.py` `table_v` | `practical_comparison.json` |
 | Table V check with thresholds set on training participants (Sec. V-E) | `alerts.py` `table_v_training_thresholds` | `practical_comparison_trainthr.json` |
 | Alternative alert rules (Sec. V-E); hysteresis precision (Sec. VI-A) | `alerts.py` `alert_rules`, `alert_rules_hysteresis` | `alert_policy_*.json` |
-| Calibration slope and intercept (Sec. V-E) | `alerts.py` `calibration` | `leadtime_calibration.json` |
+| Calibration slope and intercept (Sec. V-E) | `alerts.py` `calibration` | `calibration.json` |
 | Persistence and AR(1) comparisons; hysteresis rule (Secs. V-A, VI-A) | `robustness.py` `baselines_and_hysteresis` | `robustness_comparisons.csv`, `robustness_models.csv` |
 | Stress thresholds 0.75 / 1.25 (Sec. VI-A) | `robustness.py` `stress_thresholds` | `reviewer_threshold.json` |
 | Non-overlapping points; transfer between professions (Sec. VI-C) | `robustness.py` `non_overlapping_points`, `transfer_between_professions` | `reviewer_overlap.json`, `reviewer_transfer.json` |
 | Fold-assignment stability; within-participant training (Sec. VI-B) | `robustness.py` `fold_assignments`, `within_participant_training` | `fold_robustness.json`, `within_person.json` |
-| Additional check, not reported: nested elastic-net tuning | `robustness.py` `nested_elasticnet_check` | `nested_elasticnet_check.json` |
 | Participants vs participant-days decomposition (Sec. VII-B) | `who_vs_when.py` | `who_when.json` |
 | Fig. 4d: precision vs alerts per day | `figures.py` `fig4d_practical_comparison` | `figures_bold/fig3d_practical_comparison.png` |
 | Figs. 1, 3a-b, 4a-b | `figures.py` `figs_1_3_4ab` | `figures_bold/` |
 | Fig. 4c: calibration | `figures.py` `fig4c_calibration` | `figures_bold/fig3c_calibration.png` |
 
 Fig. 2 (the forecasting question) and Supplementary Fig. S1 are drawn directly in LaTeX from the numbers above.
-
-Two outputs come from earlier drafts and are not used in the paper: the alert lead-time values in
-`leadtime_calibration.json` and the panel `figures_bold/fig3d_leadtime.png`. Both count any alert in the
-30 minutes before an onset; the paper's lead times count only alerts whose 10-minute horizon contains the
-onset (Table V, `alerts.py` `table_v`).
-
-The nested elastic-net check uses a solver whose last digits can vary between runs (e.g. 0.7595 vs 0.7596).
 
 ## Key definitions (as in the paper)
 

@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 import os
 import warnings
-from sklearn.metrics import average_precision_score as ap, precision_recall_curve
+from sklearn.metrics import average_precision_score as ap
 
 import common
 from common import *  # noqa: F401,F403  shared helpers and constants
@@ -145,9 +145,7 @@ def figs_1_3_4ab():
 
 
 def fig4c_calibration():
-    """Fig. 4(c): calibration plot. (The lead-time panel it also writes, fig3d_leadtime.png, is from an earlier draft
-that used a 30-minute look-back; the paper's Fig. 4(d) and lead times come from practical_comparison.py.)
-    """
+    """Fig. 4(c): calibration of the predicted probabilities, with participant-bootstrap ranges."""
     warnings.filterwarnings("ignore")
     plt.rcParams.update({"font.size": 15, "axes.labelsize": 17, "axes.labelweight": "bold", "xtick.labelsize": 14,
                          "ytick.labelsize": 14, "legend.fontsize": 13, "axes.linewidth": 1.6, "lines.linewidth": 2.6, "font.weight": "bold"})
@@ -166,22 +164,7 @@ that used a 30-minute look-back; the paper's Fig. 4(d) and lead times come from 
             bs = [y[bb][q[bb] == b].mean() for bb in B if (q[bb] == b).any()]
             lo.append(np.percentile(bs, 2.5)); hi.append(np.percentile(bs, 97.5))
         return np.array(xs), np.array(ys), np.array(lo), np.array(hi)
-    # ---- lead times (same rule as leadtime_calibration.py)
-    prec, rec, thr = precision_recall_curve(y, p); t30 = thr[np.where(rec[:-1] >= 0.30)[0][-1]]; d["alert"] = p >= t30
-    w = w.sort_values(["Participant", "dt"]).reset_index(drop=True); leads = []; n_on = 0
-    for pid, q in w.groupby("Participant"):
-        st, gp, t = q["state"].to_numpy(), q["gap_min"].to_numpy(), q["dt"].to_numpy(); dq = d[d.Participant == pid]
-        for i in range(1, len(st)):
-            if not (st[i] == 1 and st[i-1] == 0 and gp[i] <= 10 and i + 1 < len(st) and st[i+1] == 1 and gp[i+1] <= 10): continue
-            if dq[dq.dt == t[i-1]].empty: continue
-            n_on += 1; j = i - 1
-            while j - 1 >= 0 and st[j-1] == 0 and gp[j] <= 10 and (t[i] - t[j-1]) <= np.timedelta64(30, "m"): j -= 1
-            win = dq[(dq.dt >= t[j]) & (dq.dt < t[i]) & dq.alert]
-            if len(win): leads.append(int((t[i] - win.dt.min().to_datetime64()) / np.timedelta64(1, "m")))
-    leads = np.array(leads)
-
     f1, a1 = plt.subplots(figsize=(7.6, 5.6), dpi=200)
-    f2, a2 = plt.subplots(figsize=(7.6, 5.6), dpi=200)
     # (c) calibration (log-log would distort; use linear up to the max)
     xs, ys, lo, hi = curve(pc)
     a1.plot([0, 0.3], [0, 0.3], color=GREY, ls="--", lw=2, label="Perfect calibration")
@@ -190,17 +173,7 @@ that used a 30-minute look-back; the paper's Fig. 4(d) and lead times come from 
     a1.set_xlabel("Predicted probability of onset"); a1.set_ylabel("Observed onset rate")
     a1.text(0.29, 0.02, "Each point: one tenth of decision points\n(bars: 95% participant-bootstrap range)", ha="right", fontsize=12, color="#5E6B73")
     a1.legend(frameon=False, loc="upper left"); a1.grid(alpha=0.25); a1.spines[["top", "right"]].set_visible(False)
-    # (d) lead time
-    vals, counts = np.unique(leads, return_counts=True)
-    a2.bar(vals, counts, width=3.6, color=CALM)
-    for v, c in zip(vals, counts): a2.text(v, c + 1.5, f"{c}", ha="center", fontsize=13, fontweight="bold")
-    a2.set_xticks(vals); a2.set_xlabel("Minutes from first alert to onset"); a2.set_ylabel("Warned onsets")
-    a2.text(0.98, 0.95, f"{len(leads)} of {n_on} onsets warned ({100*len(leads)/n_on:.0f}%)\nmedian lead {np.median(leads):.0f} min",
-            transform=a2.transAxes, ha="right", va="top", fontsize=13, fontweight="bold")
-    a2.grid(alpha=0.25, axis="y"); a2.spines[["top", "right"]].set_visible(False)
     f1.tight_layout(); f1.savefig(rc.OUT / "figures_bold" / "fig3c_calibration.png", facecolor="white")
-    f2.tight_layout(); f2.savefig(rc.OUT / "figures_bold" / "fig3d_leadtime.png", facecolor="white")
-    print("leads", dict(zip(vals.tolist(), counts.tolist())), "max raw", round(float(p.max()), 2))
 
 
 
