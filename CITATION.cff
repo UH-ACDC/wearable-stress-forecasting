@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+message: "If you use this code, please cite the paper."
+title: "The Storm After the Calm: Forecasting Sympathetic Stress Onset from Wearable Data in Frontline Leaders"
+authors:
+  - family-names: Nartey
+    given-names: Faustina Mley
+    orcid: "https://orcid.org/0009-0005-9644-0055"
+    affiliation: "University of Houston"
+  - family-names: Rott
+    given-names: Corinna
+    orcid: "https://orcid.org/0000-0002-3440-7808"
+    affiliation: "Maastricht University; University of Antwerp; ETH Zurich"
+  - family-names: Pavlidis
+    given-names: Ioannis
+    orcid: "https://orcid.org/0000-0001-8025-2600"
+    affiliation: "University of Houston"
+type: software
+license: MIT
+repository-code: "https://github.com/UH-ACDC/wearable-stress-forecasting"

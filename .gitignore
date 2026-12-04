@@ -221,3 +221,9 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+# participant data and generated results are not tracked
+data/*.csv
+outputs/
+__pycache__/
+*.pyc
+.venv/
