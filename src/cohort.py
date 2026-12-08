@@ -14,7 +14,7 @@ rc = pp = ra = common  # the scripts' original module names for the shared helpe
 
 def build_windows():
     """Step 1: build the analysis windows from the raw dataset.
-    Reads  data/Activity_Stress_data_N46.csv (see data/README.md)
+    Reads  data/STREL_II_windows.csv (see data/README.md)
     Writes outputs/windows.csv (22,202 five-minute windows, 47 participants) and
            outputs/cohort_audit.csv (window counts after each inclusion step).
     """
@@ -29,7 +29,7 @@ def build_windows():
 
 def cohort_table():
     """Table 1 (cohort summary) and the sample description in Section 3.1.
-Run: python3 cohort_table.py   -> outputs/cohort_table.json
+Run: python3 cohort.py cohort_table   -> outputs/cohort_table.json
     """
     w = pd.read_csv(OUT / "windows.csv", low_memory=False)
     p = w.groupby("Participant").agg(group=("Profession", "first"), age=("Age", "first"),

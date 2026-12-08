@@ -24,7 +24,7 @@ def who_vs_when():
     - Spearman of unit mean score vs unit onset rate
     - LR contribution of the between term in logistic y ~ between + within (rank-normalized scores)
 (2) Differences model minus persistence, 95% participant-bootstrap CIs (1,000), predictions fixed.
-Run: python3 who_when.py -> outputs/who_when.json
+Run: python3 who_vs_when.py -> outputs/who_when.json
     """
     warnings.filterwarnings("ignore")
 

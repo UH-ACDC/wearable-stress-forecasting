@@ -29,7 +29,7 @@ def headline_results():
 (past-only expanding mean/SD for SNS and HR). Standard episode rule (> 1.0).
 Writes outputs/clean_results.json.
 
-Run:  python3 clean_results.py      (after robustness_checks.py; ~2-3 min)
+Run: python3 model_performance.py headline_results   (after cohort.py; about 2-3 min)
     """
     def main():
         w0 = pd.read_csv(rc.OUT / "windows.csv", low_memory=False)
@@ -144,9 +144,9 @@ def macro_metrics():
     """Table III B: participant-macro metric table (AUC, AUPRC, balanced accuracy, sensitivity,
 specificity, Brier; 95% CIs from 2,000 participant resamples), as in the companion monitoring study.
 Thresholds chosen on training participants only (maximize macro balanced accuracy).
-Rows: our model (as trained), our model calibrated (nested isotonic, training participants only),
+Rows: the SNS-Trajectory model (as trained), the SNS-Trajectory model calibrated (nested isotonic, training participants only),
 extended physiology set, persistence, base rate.
-Run: python3 macro_full.py -> outputs/macro_full.json
+Run: python3 model_performance.py macro_metrics -> outputs/macro_full.json
     """
     warnings.filterwarnings("ignore")
 
@@ -201,9 +201,9 @@ def multisource():
   categorical context-> study-day type (WD1/WD2/CD/ND), AM/PM, activity class
   (gender excluded, as in the companion study)
 Variant "Full + our SNS features" adds our 15-min SNS change and person-relative SNS z-score.
-Same training as our model (pooled, class-balanced L2 logistic, C = 0.1), training-only
+Same training as the SNS-Trajectory model (pooled, class-balanced L2 logistic, C = 0.1), training-only
 imputation/encoding/scaling. Pooled and participant-macro metrics vs persistence and base rate.
-Run: python3 full_model.py -> outputs/full_model.json
+Run: python3 model_performance.py multisource -> outputs/full_model.json
     """
     warnings.filterwarnings("ignore")
 
@@ -261,7 +261,7 @@ Run: python3 full_model.py -> outputs/full_model.json
 
 def multisource_macro():
     """Table 3B, Multisource model row: six participant-macro metrics with 95% participant-bootstrap CIs.
-Run: python3 full_model_macro6.py   -> outputs/full_model_macro6.json
+Run: python3 model_performance.py multisource_macro   -> outputs/full_model_macro6.json
     """
     fm = multisource()
     y, g, folds = fm.y, fm.g, fm.folds

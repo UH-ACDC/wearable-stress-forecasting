@@ -23,11 +23,11 @@ rc = pp = ra = sys.modules[__name__]
 
 
 # ==================================================================================================
-# Paths and fixed settings  (formerly config.py)
+# Paths and fixed settings
 # ==================================================================================================
 ROOT = Path(__file__).resolve().parent            # src/
 REPO = ROOT.parent                                 # repository root
-CSV_PATH = REPO / "data" / "Activity_Stress_data_N46.csv"
+CSV_PATH = REPO / "data" / "STREL_II_windows.csv"
 OUT = REPO / "outputs"
 
 SEQ_LEN = 12                 # 60 min lookback (12 × 5 min)
@@ -57,12 +57,12 @@ FEAT_FULL = [
 
 
 # ==================================================================================================
-# Cohort inclusion rules (Section III)  (formerly cohort_prepare.py)
+# Cohort inclusion rules (Section III)
 # ==================================================================================================
-MIN_PARTICIPANT_ROWS = 25  # was 30; 25 keeps T011 (25 labeled SNS windows)
+MIN_PARTICIPANT_ROWS = 25  # used only if APPLY_MIN_WINDOWS_FILTER is switched on
 
 # Cohort switches (defaults reproduce the study cohort: 22,202 windows, 47 people)
-APPLY_PROFESSION_FILTER = False   # True = old HP/SP-only filter (drops 173 T032 windows -> 22,029)
+APPLY_PROFESSION_FILTER = False   # off in the study: all 47 participants are kept
 APPLY_MIN_WINDOWS_FILTER = False  # True = drop participants with < MIN_PARTICIPANT_ROWS windows
 DAY_ORDER = ["CD", "ND", "WD1", "WD2"]
 WORKDAYS = {"WD1", "WD2", "CD"}
@@ -143,7 +143,7 @@ def load_aligned_cohort(csv_path: Path | str = CSV_PATH, track_steps: bool = Fal
     d["label"] = d["label"].astype(int)
     _note("mapped_sns_label", d)
 
-    # Participant size filter DISABLED for sensitivity (was MIN_PARTICIPANT_ROWS=25/30).
+    # Optional minimum-windows filter (off in the study).
     # Keeps everyone with any mapped SNS label after upstream filters (incl. T011).
     if APPLY_MIN_WINDOWS_FILTER:
         counts = d.groupby("Participant").size()
@@ -186,7 +186,7 @@ def load_aligned_cohort(csv_path: Path | str = CSV_PATH, track_steps: bool = Fal
 
 
 # ==================================================================================================
-# Five-minute windows, calm streaks, onsets and past-only z-scores  (formerly data.py)
+# Five-minute windows, calm streaks, onsets and past-only z-scores
 # ==================================================================================================
 
 def _gap_minutes(ts_prev, ts_curr) -> float:
@@ -256,15 +256,15 @@ def past_z(x: pd.Series) -> pd.Series:
     return z.where(x.isna(), z.fillna(0.0)).to_numpy()
 
 def full_z(x: pd.Series) -> np.ndarray:
-    """Original full-recording z-score. LEAKS future and test-fold data.
-    Kept only as sns_z_full / hr_z_full for the leakage audit; never use as a feature."""
+    """Full-recording z-score: uses the whole series, including the future.
+    Used only in the leakage check (robustness.py); never a model feature."""
     x = pd.Series(np.asarray(x, dtype=float))
     sd = x.std(ddof=1)
     return ((x - x.mean()) / (sd if sd and np.isfinite(sd) and sd > 1e-6 else 1.0)).to_numpy()
 
 def add_person_z(g: pd.DataFrame) -> pd.DataFrame:
-    """sns_z_person / hr_z_person are past-only (leak-free) since the leakage fix.
-    sns_z_full / hr_z_full hold the old full-recording version for the audit only."""
+    """sns_z_person / hr_z_person are past-only (leak-free); sns_z_full / hr_z_full are the
+    full-recording versions, used only in the leakage check."""
     g["sns_z_person"] = past_z(g["SNSindex"])
     g["hr_z_person"] = past_z(g["HR"])
     g["sns_z_full"] = full_z(g["SNSindex"])
@@ -356,7 +356,7 @@ def build_windows() -> pd.DataFrame:
 
 
 # ==================================================================================================
-# Stress state, forecast points, AR(1) baselines, pooled bootstrap  (formerly robustness_checks.py)
+# Stress state, forecast points, AR(1) baselines, pooled bootstrap
 # ==================================================================================================
 THR, GAP, SEQ_LEN, MIN_STREAK, ENTER, H = 1.0, 10.0, 12, 3, 2, 2   # H = 2 windows = 10 min
 N_BOOT, N_SIM, SHRINK_K, SEED = 1000, 2000, 50.0, 42
@@ -527,7 +527,7 @@ def boot_diff(y, g, a, b, rng):
 
 
 # ==================================================================================================
-# Participant-macro metrics and thresholds chosen on training participants  (formerly pi_protocol.py)
+# Participant-macro metrics and thresholds chosen on training participants
 # ==================================================================================================
 SNS = ["SNSindex", "sns_delta_15min", "sns_z_past", "streak"]
 FULL = SNS + rc.COVARS_PAST
@@ -608,7 +608,7 @@ def paired(rows_a, rows_b, key, rng):
 
 
 # ==================================================================================================
-# The SNS-Trajectory model and out-of-fold scores  (formerly clean_results.py)
+# The SNS-Trajectory model and out-of-fold scores
 # ==================================================================================================
 COV = rc.COVARS_PAST
 LAGS = [f"sns_lag{k}" for k in range(6)]
@@ -640,7 +640,7 @@ def ci(y, g, a, b):
 
 
 # ==================================================================================================
-# Calibrated out-of-fold probabilities and plotting helper  (formerly fig_timeline.py)
+# Calibrated out-of-fold probabilities and plotting helper
 # ==================================================================================================
 def calibrated_oof(d):
     X, y, g = d[SNS].to_numpy(float), d["target"].to_numpy(), d["Participant"].to_numpy()
@@ -662,9 +662,8 @@ def segments(t, v, max_gap_min=5.5):
 
 
 # ==================================================================================================
-# 60-minute sequences ending at forecast points  (formerly timing_models.py)
+# 60-minute sequences ending at forecast points
 # ==================================================================================================
-# leaky original features (full-recording z-scores), kept only to reproduce the old numbers
 
 # ----------------------------------------------------------------- data
 def load():

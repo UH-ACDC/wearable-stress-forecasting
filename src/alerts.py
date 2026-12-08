@@ -98,7 +98,7 @@ Reported per method and level:
                      only alerts whose 10-min horizon contains the onset count)
 Differences (model minus persistence) get 95% participant-bootstrap intervals (2,000 resamples,
 thresholds held fixed).
-Run: python3 practical_comparison.py   -> outputs/practical_comparison.json
+Run: python3 alerts.py table_v   -> outputs/practical_comparison.json
     """
     S = matched_recall_setup()
     d = S.d
@@ -143,7 +143,7 @@ Run: python3 practical_comparison.py   -> outputs/practical_comparison.json
 def table_v_training_thresholds():
     """Table V check with deployable thresholds: thresholds set on training participants only.
 
-Same metrics and eligible onsets as practical_comparison.py, but for each outer fold
+Same metrics and eligible onsets as table_v, but for each outer fold
 (GroupKFold(5), as for the out-of-fold scores) the alert threshold is the score that flags a
 share r of the training participants' onset-preceding forecast points:
   model        inner GroupKFold(4) out-of-fold scores within the training participants
@@ -152,7 +152,7 @@ The threshold is then applied to the held-out participants' scores, so recall is
 approximately r. Differences (model minus persistence) get 95% participant-bootstrap intervals
 (2,000 resamples, thresholds held fixed) and Bonferroni-adjusted intervals over 12 comparisons
 (3 metrics x 4 levels).
-Run: python3 practical_comparison_trainthr.py   -> outputs/practical_comparison_trainthr.json
+Run: python3 alerts.py table_v_training_thresholds   -> outputs/practical_comparison_trainthr.json
     """
     S = matched_recall_setup()
     d = S.d
@@ -218,7 +218,7 @@ def alert_policy(argv=None):
 without changing the model?
 
 Policies (all use the same out-of-fold SNS-logistic scores, leak-free):
-  global      one threshold for everyone (current deck numbers)
+  global      one threshold for everyone (as in the paper)
   refractory  global threshold, but no new alert within 15 min of the previous one
   personal    each person's threshold = a quantile of THEIR OWN PAST scores
               (expanding; global threshold until they have 24 past decision points)
@@ -231,7 +231,7 @@ global policy at 30% recall. We report:
   alerts / calm h
 Participant-bootstrap 95% CI for the precision difference vs global.
 
-Run:  python3 alert_policy.py [exit_thr]      e.g. 0.8 for the hysteresis rule
+Run: python3 alerts.py alert_rules   (alert_rules_hysteresis for the 0.8 hysteresis rule)
     """
     argv = list(argv) if argv is not None else ['']
     SNS = ["SNSindex", "sns_delta_15min", "sns_z_past", "streak"]

@@ -28,17 +28,18 @@ def baselines_and_hysteresis():
 Check 1  Threshold-aware baselines. Is the logistic lift more than "SNS is close to 1.0"?
    1a  pooled AR(1) crossing probability (fit on training participants only)
    1b  person-adaptive AR(1): each person's own PAST data only, shrunk to pooled
-Check 1c Leakage audit: the ORIGINAL sns_z_person used each person's FULL-series mean/SD
-   (includes the future and the test fold). data.py now makes sns_z_person / hr_z_person past-only;
-   the old version is kept as sns_z_full / hr_z_full so this audit stays reproducible.
-Check 2  Hysteresis episode rule: enter Stress at SNS > 1.0, leave only when SNS < exit.
+Check 1c Leakage check: the SNS-Trajectory model with full-recording z-scores (which see future
+   data) next to the past-only version used in the paper.
+Check 2  Hysteresis episode rule: enter Stress at SNS > 1.0, leave only when SNS < exit (0.8 in the
+   paper; 0.9 also computed).
+Checks 1c and the 0.9 exit are not reported in the paper. They are kept because they share the
+random-number sequence of the reported comparisons, so the paper's intervals reproduce exactly.
 
-Everything uses the same conditioning as pi_aligned.py: 12-window finite block,
-currently No-Stress, calm streak >= 3, target = onset within 10 min,
-GroupKFold(5) by participant, class-balanced logistic C=0.1.
+Same forecast points as everywhere else: 12-window finite block, currently no stress,
+calm streak >= 3, target = onset within 10 min, GroupKFold(5) by participant,
+class-balanced logistic regression, C = 0.1.
 
-Standalone: needs only outputs/windows.csv (no torch).
-Run:  python3 robustness_checks.py
+Run: python3 robustness.py baselines_and_hysteresis
     """
     # ----------------------------------------------------------------- labels
 
@@ -51,7 +52,7 @@ Run:  python3 robustness_checks.py
         w = rebuild(w0, exit_thr)
         d = decision_points(w)
         y, g = d["target"].to_numpy(), d["Participant"].to_numpy()
-        SNS_ORIG = ["SNSindex", "sns_delta_15min", "sns_z_full", "streak"]      # leaky, audit only
+        SNS_ORIG = ["SNSindex", "sns_delta_15min", "sns_z_full", "streak"]      # leakage check only
         SNS_PAST = ["SNSindex", "sns_delta_15min", "sns_z_past", "streak"]
         SNS_NOZ = ["SNSindex", "sns_delta_15min", "streak"]
         s = {"persist": d["SNSindex"].to_numpy()}
@@ -202,10 +203,10 @@ metrics and paired persistence contrasts computed. Summaries (mean, SD, range ac
 assignments) describe sensitivity to fold assignment; they are NOT confidence intervals or
 independent replications (same cohort reused).
 
-Models are unchanged from the deck: our model (class-balanced L2 logistic, SNS features),
+Models as in the paper: the SNS-Trajectory model (class-balanced L2 logistic, SNS features),
 logistic with SNS + other inputs, random forest (SNS), persistence, base rate.
 
-Run:  python3 fold_robustness.py   -> outputs/fold_robustness.json
+Run: python3 robustness.py fold_assignments   -> outputs/fold_robustness.json
     """
     warnings.filterwarnings("ignore")
 
@@ -283,13 +284,13 @@ Run:  python3 fold_robustness.py   -> outputs/fold_robustness.json
 
 
 def within_participant_training():
-    """Section VI-B — can our model beat persistence PER PERSON if it is trained for within-person ranking?
+    """Section VI-B — can the SNS-Trajectory model beat persistence PER PERSON if it is trained for within-person ranking?
 
-Same model family (logistic regression) and same SNS features as our model; only the
+Same model family (logistic regression) and same SNS features as the SNS-Trajectory model; only the
 training objective changes. All variants: 5-fold participant-grouped CV, participant-macro
 metrics, paired bootstrap vs persistence (2,000 participant resamples).
 
-  pooled           our model as in the deck (class-balanced L2 logistic, pooled training)
+  pooled           the SNS-Trajectory model as in the paper (class-balanced L2 logistic, pooled training)
   pooled_tunedC    same, but C chosen by inner participant-grouped CV on per-person AUC
   pairwise         within-person ranking: logistic regression on (positive − negative)
                    feature differences formed only WITHIN each training participant
@@ -297,7 +298,7 @@ metrics, paired bootstrap vs persistence (2,000 participant resamples).
   pairwise_tunedC  pairwise, with C tuned on inner per-person AUC
 Also re-scores pooled vs persistence under the hysteresis episode rule (exit < 0.8).
 
-Run:  python3 within_person.py   -> outputs/within_person.json
+Run: python3 robustness.py within_participant_training   -> outputs/within_person.json
     """
     warnings.filterwarnings("ignore")
     SNS = pp.SNS

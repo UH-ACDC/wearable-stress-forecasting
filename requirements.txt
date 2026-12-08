@@ -1,4 +1,4 @@
-# Versions used to produce the paper's numbers (Python 3.12.3).
+# Versions used to produce the paper's numbers (Python 3.13).
 # Other versions may change results in the third decimal.
 numpy==2.5.4
 pandas==2.3.3

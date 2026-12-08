@@ -38,7 +38,7 @@ Windows at >= 15 min of calm with a 60-min history are the paper's forecast poin
 is checked against the paper's target for consistency.
 95% intervals: participant (cluster) bootstrap, 2,000 resamples, so repeated observations within
 a participant are not treated as independent.
-Run: python3 calm_recurrence.py -> outputs/calm_recurrence.json, outputs/figures_bold/fig_calm_recurrence.png
+Run: python3 stress_dynamics.py recurrence_by_calm -> outputs/calm_recurrence.json, outputs/figures_bold/fig_calm_recurrence.png
     """
     warnings.filterwarnings("ignore")
 
@@ -116,7 +116,7 @@ Run: python3 calm_recurrence.py -> outputs/calm_recurrence.json, outputs/figures
 def relapse_features():
     """Section V-D — pre-specified test of two model upgrades (final 47-participant data).
 
-Reference (A): our model, logistic regression on 4 SNS features.
+Reference (A): the SNS-Trajectory model, logistic regression on 4 SNS features.
 Candidates   : (B) GAM-style logistic (cubic splines, 5 knots, on the same 4 features)
                (C) logistic on 4 SNS features + relapse features
                (D) GAM-style logistic on 4 SNS features + relapse features
@@ -127,7 +127,7 @@ Relapse features (SNS-derived, past-only, computed at the decision point):
 Decision rule (fixed before running): a candidate replaces (A) only if its pooled AUPRC gain
 over (A) has a 95% participant-bootstrap interval above zero AND its participant-macro AUC is
 not worse than (A)'s (interval of the difference not entirely below zero).
-Run: python3 relapse_gam.py -> outputs/relapse_gam.json
+Run: python3 stress_dynamics.py relapse_features -> outputs/relapse_gam.json
     """
     warnings.filterwarnings("ignore")
 
@@ -202,7 +202,7 @@ Run: python3 relapse_gam.py -> outputs/relapse_gam.json
         lo = R[k]["pooled_auprc_vs_A_logistic"][1]; mac_hi = R[k]["macro_auc_vs_A_logistic"]["ci"][1]
         dec[k] = bool(lo > 0 and mac_hi >= 0)
     R["replaces_our_model"] = dec
-    print("replaces our model:", dec)
+    print("replaces the SNS-Trajectory model:", dec)
     # logistic coefficients of (C) on all data, standardized, for interpretation
     m = logit().fit(d[pp.SNS + REL].to_numpy(float), y)
     R["C_coefficients"] = dict(zip(pp.SNS + REL, [round(float(c), 3) for c in m.named_steps["clf"].coef_.ravel()]))
@@ -213,7 +213,7 @@ Run: python3 relapse_gam.py -> outputs/relapse_gam.json
 def timing_models():
     """Shared helpers (data loading, 60-min sequences) and the timing models:
 time-to-onset regression and Cox model.
-Run: python3 timing_models.py   -> outputs/tto_cox.json
+Run: python3 stress_dynamics.py timing_models   -> outputs/tto_cox.json
     """
     warnings.filterwarnings("ignore")
 
