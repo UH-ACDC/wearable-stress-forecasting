@@ -133,7 +133,6 @@ All features use past data only, and all evaluation is participant-separated (5-
 ## Citation and license
 
 Please cite the paper (see [`CITATION.cff`](CITATION.cff)) and, for the data, also the STREL paper above.
-The code is released under the MIT License (see [`LICENSE`](LICENSE)); the data are released under
-[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+The code is released under the MIT License (see [`LICENSE`](LICENSE)); the data are covered by the same license
 
 Contact: Ioannis Pavlidis (ipavlidis@uh.edu), Affective and Data Computing Laboratory, University of Houston.

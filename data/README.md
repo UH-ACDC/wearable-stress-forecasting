@@ -68,7 +68,4 @@ BMI, personality) are blank on some of these rows and are constant within a part
 with a valid SNS stress label, and profession filled within participant. It writes `outputs/windows.csv`
 with the 22,202 windows the paper analyses.
 
-## License
 
-The data are released under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Please cite the
-paper and the STREL paper above when you use them.
